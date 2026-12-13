@@ -266,6 +266,15 @@ textarea {
   min-height: 44px;
 }
 
+.market-context {
+  max-width: 75ch;
+  margin: 18px 0;
+  padding-left: 16px;
+  border-left: 2px solid var(--action);
+}
+.market-context h3, .market-context p { margin: 6px 0; }
+.context-link { color: var(--action); text-underline-offset: 3px; }
+
 .summary {
   max-width: 75ch;
   margin: 20px 0;

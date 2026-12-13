@@ -43,12 +43,21 @@ export function parseMarketQuote(payload: any, requestedDate?: string): MarketQu
 }
 export function parseNews(value: any): NewsResponse {
   const statuses = ['ready', 'not_configured', 'unavailable'];
-  if (!value || typeof value.as_of !== 'string' || typeof value.fetched_at !== 'string'
+  const fail = () => { throw new Error('News context is unavailable.'); };
+  if (!value || typeof value.as_of !== 'string' || !Number.isFinite(Date.parse(value.cutoff_at))
+      || dateInJakarta(Date.parse(value.cutoff_at) / 1000) !== value.as_of || typeof value.fetched_at !== 'string'
       || !Array.isArray(value.articles) || !statuses.includes(value.summary_status)
-      || (value.summary !== null && typeof value.summary !== 'string')) throw new Error('News context is unavailable.');
-  const articles = value.articles.filter((item: any) => item && typeof item.title === 'string'
-    && typeof item.source === 'string' && typeof item.url === 'string' && typeof item.published_wib === 'string');
-  return { as_of: value.as_of, fetched_at: value.fetched_at, articles, summary: value.summary,
+      || (value.summary !== null && typeof value.summary !== 'string')) return fail();
+  const market = value.market;
+  const session = (bar: any) => bar && /^\d{4}-\d{2}-\d{2}$/.test(bar.session) && bar.session < value.as_of && finite(bar.close) && bar.close > 0;
+  if (market !== null && (!market || market.id !== 'H1' || market.symbol !== 'BBCA.JK' || market.currency !== 'IDR'
+      || market.source !== 'Yahoo Finance' || market.url !== 'https://finance.yahoo.com/quote/BBCA.JK/history/' || !session(market.last)
+      || (market.previous === null ? market.change_pct !== null : !session(market.previous) || market.previous.session >= market.last.session || !finite(market.change_pct)))) return fail();
+  const articles = value.articles.filter((item: any) => item && typeof item.title === 'string' && /^B\d+$/.test(item.id)
+    && typeof item.source === 'string' && typeof item.url === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.pub_date)
+    && Number.isFinite(Date.parse(item.pub_date)) && typeof item.published_wib === 'string'
+    && (item.published_wib ? Number.isFinite(Date.parse(item.published_wib)) && Date.parse(item.published_wib) < Date.parse(value.cutoff_at) : item.pub_date < value.as_of));
+  return { as_of: value.as_of, cutoff_at: value.cutoff_at, fetched_at: value.fetched_at, market, articles, summary: value.summary,
     summary_status: value.summary_status, ...(typeof value.summary_model === 'string' || value.summary_model === null ? { summary_model: value.summary_model } : {}) };
 }
 export function parseBacktest(value: any): BacktestResponse {

@@ -1,4 +1,4 @@
-﻿import { FormEvent, useRef, useState } from 'react';
+import { FormEvent, useRef, useState } from 'react';
 import { dateInJakarta, parseNews } from './data/validation';
 import { NewsResponse } from './types';
 
@@ -6,6 +6,10 @@ const classes = ['positif', 'netral', 'negatif'] as const;
 type Label = typeof classes[number];
 type Result = { label: Label; scores: Record<Label, number> };
 const percent = new Intl.NumberFormat('id-ID', { style: 'percent', maximumFractionDigits: 1 });
+const rupiah = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const signedPct = new Intl.NumberFormat('id-ID', { signDisplay: 'exceptZero', maximumFractionDigits: 2 });
+const wibTime = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' });
+const sessionDate = (s: string) => new Date(s + 'T00:00:00+07:00').toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', year: 'numeric' });
 const example = 'DPK Lesu, Laba BCA (BBCA) Tumbuh 12,7% Jadi Rp54,8 T di 2024';
 
 export default function App() {
@@ -49,7 +53,7 @@ export default function App() {
     finally { setLoadingNews(false); }
   }
   return <>
-    <header className="site-header"><div className="header-inner"><span className="brand">BBCAML</span><nav aria-label="Navigasi"><a href="#cek">Cek sentimen</a><a href="#berita">Berita</a></nav></div></header>
+    <header className="site-header"><div className="header-inner"><span className="brand">BBCAML</span><nav aria-label="Navigasi"><a href="#cek">Cek sentimen</a><a href="#berita">Berita &amp; harga</a></nav></div></header>
     <main className="workspace">
       <section id="cek" data-od-id="headline-sentiment" aria-labelledby="heading">
         <h1 id="heading">Sentimen berita BBCA</h1>
@@ -63,15 +67,23 @@ export default function App() {
           </form>
           <section className="result" aria-label="Hasil klasifikasi" aria-live="polite" aria-atomic="true" aria-busy={busy}>
             <h2>Hasil IndoBERT</h2>
-            {error ? <p className="error" role="alert">{error}</p> : result ? <><p className="verdict">{result.label}</p><dl className="scores">{classes.map(k => <div key={k}><dt>{k}</dt><dd><meter min={0} max={1} value={result.scores[k]} aria-label={`Skor ${k}`} />{percent.format(result.scores[k])}</dd></div>)}</dl><small>Persentase menunjukkan skor model untuk tiap label.</small></> : <p className="muted">{busy ? 'IndoBERT sedang membaca judul.' : 'Hasil positif, netral, atau negatif akan muncul di sini.'}</p>}
+            {error ? <p className="error" role="alert">{error}</p> : result ? <><p className="verdict">{result.label}</p><dl className="scores">{classes.map(k => <div key={k}><dt>{k}</dt><dd><meter min={0} max={1} value={result.scores[k]} aria-label={`Skor ${k}`} />{percent.format(result.scores[k])}</dd></div>)}</dl><small>Persentase menunjukkan skor model untuk tiap label.</small><p><a className="context-link" href="#berita">Lihat berita dan konteks harga</a></p></> : <p className="muted">{busy ? 'IndoBERT sedang membaca judul.' : 'Hasil positif, netral, atau negatif akan muncul di sini.'}</p>}
           </section>
         </div>
       </section>
-      <section id="berita" data-od-id="news-context" aria-labelledby="news-heading"><h2 id="news-heading">Berita BBCA</h2><p className="muted">Pilih tanggal untuk mencari berita, lalu cek sentimen judulnya.</p>
-        <form className="news-controls" onSubmit={fetchNews}><label>Tanggal berita<input type="date" required value={date} max={today} disabled={loadingNews} onChange={e => {setDate(e.target.value); setNews(null); setNewsStatus('');}} /></label><button type="submit" className="secondary" disabled={loadingNews || !date}>{loadingNews ? 'Memuat...' : 'Muat berita'}</button></form>
+      <section id="berita" data-od-id="news-context" aria-labelledby="news-heading"><h2 id="news-heading">Berita dan harga BBCA</h2><p className="muted">Pilih tanggal untuk melihat berita sebelum 15:50 WIB dan harga penutupan dari sesi sebelumnya. Untuk hari ini, batasnya mengikuti waktu sekarang bila lebih awal.</p>
+        <form className="news-controls" onSubmit={fetchNews}><label>Tanggal konteks<input type="date" required value={date} max={today} disabled={loadingNews} onChange={e => {setDate(e.target.value); setNews(null); setNewsStatus('');}} /></label><button type="submit" className="secondary" disabled={loadingNews || !date}>{loadingNews ? 'Memuat...' : 'Muat konteks'}</button></form>
         <p role="status" className="muted">{newsStatus}</p>
-        {news?.summary && <div className="summary"><h3>Ringkasan berita</h3><p>{news.summary}</p></div>}
-        {news && news.articles.length > 0 && <ul className="headlines">{news.articles.map((a,i) => <li key={`${a.url}-${i}`}><div><small>{a.source}</small>{/^https?:\/\//i.test(a.url) ? <a href={a.url} target="_blank" rel="noreferrer">{a.title}</a> : <span>{a.title}</span>}</div><button className="secondary" type="button" disabled={busy} aria-label={`Cek sentimen: ${a.title}`} onClick={() => {document.getElementById('cek')?.scrollIntoView(); field.current?.focus({preventScroll:true}); void classify(a.title);}}>Cek judul</button></li>)}</ul>}
+        {news && <section className="market-context" aria-label="Konteks harga Yahoo Finance">
+          <small>Batas data: {wibTime.format(new Date(news.cutoff_at))} WIB</small>
+          {news.market ? <><h3>[H1] Penutupan BBCA.JK</h3>
+            <p><strong>{rupiah.format(news.market.last.close)}</strong> pada {sessionDate(news.market.last.session)}.
+              {news.market.previous && news.market.change_pct !== null && <> Perubahan {signedPct.format(news.market.change_pct)}% dari penutupan {sessionDate(news.market.previous.session)} ({rupiah.format(news.market.previous.close)}).</>}</p>
+            <a className="context-link" href={news.market.url} target="_blank" rel="noreferrer">Riwayat harga di Yahoo Finance</a></> : <p>Harga penutupan dari Yahoo Finance tidak tersedia untuk batas data ini.</p>}
+        </section>}
+        {news?.summary && <div className="summary"><h3>Ringkasan berita dan harga</h3><p>{news.summary}</p></div>}
+        {news && !news.summary && (news.articles.length > 0 || news.market) && <p className="muted">Ringkasan AI belum tersedia. Sumber data yang berhasil dimuat tetap ditampilkan.</p>}
+        {news && news.articles.length > 0 && <ul className="headlines">{news.articles.map((a,i) => <li key={`${a.url}-${i}`}><div><small>[{a.id}] {a.source} | {a.published_wib ? `${wibTime.format(new Date(a.published_wib))} WIB` : `${sessionDate(a.pub_date)} (jam tidak tercatat)`}</small>{/^https?:\/\//i.test(a.url) ? <a href={a.url} target="_blank" rel="noreferrer">{a.title}</a> : <span>{a.title}</span>}</div><button className="secondary" type="button" disabled={busy} aria-label={`Cek sentimen: ${a.title}`} onClick={() => {document.getElementById('cek')?.scrollIntoView(); field.current?.focus({preventScroll:true}); void classify(a.title);}}>Cek judul</button></li>)}</ul>}
       </section>
     </main>
   </>;

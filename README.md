@@ -1,4 +1,4 @@
-﻿# BBCAML: sentimen judul berita BBCA
+# BBCAML: sentimen judul berita BBCA
 
 Pengunjung mengetik judul atau memilih berita, lalu menekan **Cek sentimen**. Situs menampilkan label positif, netral, atau negatif beserta tiga skor IndoBERT. Halaman berita dan ringkasan opsional tetap bekerja terpisah dari model. Aplikasi publik ini tidak meminta harga saham atau menjalankan XGBoost.
 
@@ -29,6 +29,14 @@ Content-Type: application/json
 ```
 
 Respons berisi `label` dan `scores` dengan tiga nilai probabilitas. Untuk berita gunakan `GET /api/news?date=YYYY-MM-DD`; daftar judul tetap tersedia saat layanan model atau ringkasan sedang offline.
+
+## Ringkasan dengan konteks harga (RAG)
+
+`GET /api/news?date=YYYY-MM-DD` mengambil berita BBCA dan harga penutupan `BBCA.JK` dari Yahoo Finance Chart. Parameter tanggal memakai Asia/Jakarta dan tidak boleh melewati hari ini. Batasnya **sebelum 15:50 WIB** pada tanggal pilihan; untuk hari ini sebelum 15:50, gunakan waktu permintaan. Berita tepat di batas atau sesudahnya belum tersedia. Jika jam terbit tidak tercatat, gunakan berita paling awal pada tanggal WIB berikutnya. Saringan yang sama berlaku untuk arsip dan RSS langsung.
+
+Bukti harga `[H1]` hanya berisi penutupan harian dari **tanggal sesi sebelum tanggal cutoff**, penutupan sebelumnya jika ada, dan perubahan persentasenya. Timestamp bar harian Yahoo adalah awal sesi, sehingga harga penutupan hari berjalan dan metadata harga live tidak masuk ringkasan. Saat akhir pekan/libur, gunakan sesi terakhir yang dikembalikan penyedia. Respons menyertakan `cutoff_at` (waktu absolut), `market` dengan tanggal sesi, ID berita `[B1]` dst., dan `fetched_at` yang terpisah. Jika data Yahoo tidak tersedia, `market` bernilai `null`; tidak ada harga rekaan. Ini filter waktu publikasi/sesi, bukan jaminan bahwa arsip penyedia tidak pernah direvisi.
+
+Ringkasan Groq menerima maksimal delapan judul yang lolos saringan dan bukti harga terstruktur, tanpa alat pencarian web. Skor IndoBERT di `POST /api/sentimen` tetap berdasarkan **teks judul saja** agar sesuai dengan model yang diuji. Kegagalan ringkasan generatif tidak menghilangkan harga atau daftar sumber yang sudah terambil.
 
 ## Lokal
 
