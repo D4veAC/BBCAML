@@ -1,0 +1,13 @@
+periode,model,target,n_awal,n_judul,pearson_r,spearman_rho,bawah_95,atas_95
+arsip,cnbc,return_5_cc_pct,410,1085,-0.026307,-0.020858,-0.116727,0.068239
+arsip,cnbc,return_5_oc_pct,410,1085,-0.046667,-0.029229,-0.144239,0.056221
+arsip,cnbc,tutup_kelima,410,1085,0.102638,0.127302,,
+arsip,lokal,return_5_cc_pct,410,1085,0.017522,0.022197,-0.074252,0.099729
+arsip,lokal,return_5_oc_pct,410,1085,-0.009364,-0.002049,-0.101050,0.078510
+arsip,lokal,tutup_kelima,410,1085,0.100798,0.128017,,
+uji_lokal,cnbc,return_5_cc_pct,54,223,-0.025208,-0.046055,-0.184227,0.129221
+uji_lokal,cnbc,return_5_oc_pct,54,223,-0.050687,-0.032669,-0.218472,0.122378
+uji_lokal,cnbc,tutup_kelima,54,223,0.163056,0.241125,,
+uji_lokal,lokal,return_5_cc_pct,54,223,0.098159,0.110334,-0.029434,0.273202
+uji_lokal,lokal,return_5_oc_pct,54,223,0.075120,0.116914,-0.073869,0.267894
+uji_lokal,lokal,tutup_kelima,54,223,0.169041,0.210793,,

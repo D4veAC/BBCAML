@@ -17,6 +17,23 @@ Korelasi harga nominal dapat ikut menangkap tren sepanjang waktu. Korelasi hari 
 
 **Periode uji lokal saja (Oktober-Desember 2025):** 245 judul tidak ikut melatih atau memilih kepala klasifikasi lokal. Sebanyak 240 memiliki sesi berikutnya dalam periode pengamatan. Pada 58 sesi ini, r terhadap return penutupan ke penutupan adalah +0,125 untuk model CNBC (interval 95%: -0,136 s.d. +0,349) dan +0,181 untuk model adaptasi lokal (-0,088 s.d. +0,405). Ketidakpastiannya besar. Hasil seluruh arsip memakai model tetap secara retrospektif, termasuk periode latih dan validasi, bukan simulasi model yang tersedia saat berita terbit.
 
+## Apakah sentimen mendahului harga selama lima sesi?
+
+Pada **410 titik awal** (1.085 judul), korelasi sentimen dengan **return lima sesi** adalah **-0,026** untuk model CNBC dan **+0,018** untuk model adaptasi lokal. Pada periode uji saja (Oktober-Desember 2025; 54 titik awal, 223 judul), angkanya **-0,025** dan **+0,098**. Semua interval di bawah melintasi nol. Sampel ini belum menunjukkan arah return mingguan yang konsisten.
+
+![Sentimen dan return lima sesi BBCA, kedua model dan interval ketidakpastian](sentimen-vs-return-5-sesi.png)
+
+| Periode | Titik awal | Model CNBC: Pearson r [interval 95%] | Adaptasi lokal: Pearson r [interval 95%] |
+|---|---:|---:|---:|
+| Arsip Mei 2022-Desember 2025 | 410 | -0,026 [-0,117; +0,068] | +0,018 [-0,074; +0,100] |
+| Uji Oktober-Desember 2025 | 54 | -0,025 [-0,184; +0,129] | +0,098 [-0,029; +0,273] |
+
+**Cara baca horizon:** `s` adalah sesi perdagangan pertama *setelah* tanggal berita. Return utama = `100 * (close[s+4] / close[s-1] - 1)` pada kalender bursa lengkap; lima sesi adalah `s, ..., s+4`. Harga terakhir harus tersedia sampai batas penelitian: 30 Desember 2025 adalah sesi terakhir di arsip tahun itu. Sebanyak 22 dari 1.107 judul tidak punya lima sesi lengkap dalam batas tersebut. Hari tanpa berita tidak diisi nol. Tiap titik awal berbobot sama; jumlah titik awal bukan jumlah minggu independen karena jendela berdekatan bisa berbagi empat sesi. Interval deskriptif di atas memakai 2.000 bootstrap blok melingkar sepanjang 10 sesi pada kalender pasangan (seed 42).
+
+Kalau memakai **harga nominal** pada penutupan sesi kelima, r di seluruh arsip adalah +0,103 (CNBC) dan +0,101 (adaptasi lokal). Korelasi dengan level harga tidak menjawab apakah harga naik atau turun dari titik awal. Jika pengukuran benar-benar dimulai pada **pembukaan pertama setelah berita**, return sampai penutupan sesi kelima juga berkorelasi dekat nol: -0,047 dan -0,009. Ini analisis retrospektif skor berita, bukan uji strategi trading. Model lokal pernah melihat sebagian arsip selama fine-tuning; baris periode uji mengecualikan judul latih/validasi.
+
+[Seluruh koefisien, Spearman, dan interval](korelasi_5_sesi.csv) ? [Tanggal mulai/akhir, harga, dan skor untuk setiap jendela](pasangan_5_sesi.csv). Untuk menghitung kembali dari CSV harian yang sudah ada, jalankan `python research/sentimen-bbca/korelasi_pekan.py` dari root repo. Model tidak perlu dilatih atau diunduh ulang.
+
 ## Cara memasangkan
 
 - Dari 1.397 judul, keluarkan 282 yang di luar cakupan dan 8 duplikat yang sudah ditandai; 1.107 judul masuk analisis. Skor setiap judul adalah `P(positif) - P(negatif)` dari model, bukan label anotator AI. Rata-rata dihitung per kelompok judul; setiap sesi mendapat bobot sama dalam korelasi.

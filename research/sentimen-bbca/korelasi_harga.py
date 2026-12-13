@@ -44,11 +44,11 @@ def pasangkan(news, harga, awal, akhir):
     return hari
 
 
-def block_ci(x, y):
-    # Paired circular five-session blocks preserve news gaps and short-range dependence in the trading calendar.
+def block_ci(x, y, block=5):
+    # Circular blocks keep pairs, news gaps and nearby sessions together.
     n=len(x); rng=np.random.default_rng(42); vals=[]
     for _ in range(20):
-        starts=rng.integers(0,n,(100,(n+4)//5,1)); idx=((starts+np.arange(5))%n).reshape(100,-1)[:,:n]
+        starts=rng.integers(0,n,(100,(n+block-1)//block,1)); idx=((starts+np.arange(block))%n).reshape(100,-1)[:,:n]
         a,b=x[idx],y[idx]; valid=np.isfinite(a)&np.isfinite(b); a=np.where(valid,a,np.nan); b=np.where(valid,b,np.nan)
         a-=np.nanmean(a,axis=1,keepdims=True); b-=np.nanmean(b,axis=1,keepdims=True)
         vals.extend(np.nansum(a*b,axis=1)/np.sqrt(np.nansum(a*a,axis=1)*np.nansum(b*b,axis=1)))
