@@ -1,5 +1,5 @@
 {
-  "name": "BBCA Predictor",
-  "description": "Request a model price estimate from session prices and volume.",
+  "name": "Sentimen berita BBCA",
+  "description": "Periksa sentimen judul berita BBCA dengan IndoBERT.",
   "requestFramePermissions": []
 }

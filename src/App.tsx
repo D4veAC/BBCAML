@@ -1,187 +1,78 @@
-import { useEffect, useState, useRef } from 'react';
-import { NewsResponse, OHLCVInput, PredictionHistoryItem } from './types';
-import PredictionForm from './components/PredictionForm';
-import PredictionResult from './components/PredictionResult';
-import PredictionHistory from './components/PredictionHistory';
-import BacktestSimulation from './components/BacktestSimulation';
-import { dateInJakarta, parseMarketQuote, parseNews, parsePrediction, isHistoryItem } from './data/validation';
+﻿import { FormEvent, useRef, useState } from 'react';
+import { dateInJakarta, parseNews } from './data/validation';
+import { NewsResponse } from './types';
 
-// Keep legacy records untouched: they may contain simulated results.
-const HISTORY_KEY = 'bbca_model_predictions_v2';
-const MARKET_URL = import.meta.env.VITE_YAHOO_PROXY_URL || '/api/yahoo?symbol=BBCA.JK&interval=1d&range=1d';
-const PREDICT_URL = import.meta.env.VITE_PREDICT_API_URL || '/api/predict';
-const NEWS_URL = import.meta.env.VITE_NEWS_API_URL || '/api/news';
-
-function marketUrl(range: string) {
-  const url = new URL(MARKET_URL, window.location.origin);
-  url.searchParams.set('symbol', 'BBCA.JK');
-  url.searchParams.set('interval', '1d');
-  url.searchParams.set('range', range);
-  return url.origin === window.location.origin ? `${url.pathname}${url.search}` : url.toString();
-}
+const classes = ['positif', 'netral', 'negatif'] as const;
+type Label = typeof classes[number];
+type Result = { label: Label; scores: Record<Label, number> };
+const percent = new Intl.NumberFormat('id-ID', { style: 'percent', maximumFractionDigits: 1 });
+const example = 'DPK Lesu, Laba BCA (BBCA) Tumbuh 12,7% Jadi Rp54,8 T di 2024';
 
 export default function App() {
-  const [tab, setTab] = useState<'predict' | 'simulation' | 'history'>('predict');
-  const [history, setHistory] = useState<PredictionHistoryItem[]>([]);
-  const [result, setResult] = useState<PredictionHistoryItem | null>(null);
-  const [loading, setLoading] = useState(false);
-  const busy = useRef(false);
-  const quoteRequest = useRef(0);
-  const newsRequest = useRef(0);
-  const [error, setError] = useState<string | null>(null);
-  const [storageError, setStorageError] = useState<string | null>(null);
-  const [quote, setQuote] = useState<OHLCVInput | null>(null);
-  const [quoteStatus, setQuoteStatus] = useState('Loading market data…');
-  const [sessionMode, setSessionMode] = useState<'latest' | 'historical'>('latest');
-  const [sessionDate, setSessionDate] = useState('');
-  const [targetDate, setTargetDate] = useState<string | undefined>();
+  const [title, setTitle] = useState('');
+  const [result, setResult] = useState<Result | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const today = dateInJakarta(Date.now() / 1000);
+  const [date, setDate] = useState(today);
   const [news, setNews] = useState<NewsResponse | null>(null);
   const [newsStatus, setNewsStatus] = useState('');
+  const [loadingNews, setLoadingNews] = useState(false);
 
-  async function fetchNews(asOf: string) {
-    const requestId = ++newsRequest.current;
-    setNews(null); setNewsStatus('Loading news…');
+  function edit(value: string) { setTitle(value); setResult(null); setError(''); }
+  async function classify(value: string) {
+    if (inFlight.current) return;
+    const text = value.trim();
+    edit(value);
+    if (!text || [...text].length > 500) { setError('Masukkan judul sepanjang 1 sampai 500 karakter.'); return; }
+    inFlight.current = true; setBusy(true);
     try {
-      const response = await fetch(`${NEWS_URL}?date=${encodeURIComponent(asOf)}`, { cache: 'no-store', signal: AbortSignal.timeout(30000) });
-      if (!response.ok) throw new Error('News is unavailable.');
-      const value = parseNews(await response.json());
-      if (requestId !== newsRequest.current) return;
-      setNews(value); setNewsStatus(value.articles.length ? '' : 'No matching news for this session.');
-    } catch (err) { if (requestId === newsRequest.current) setNewsStatus(err instanceof Error ? err.message : 'News is unavailable.'); }
+      const res = await fetch('/api/sentimen', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: text }), signal: AbortSignal.timeout(25000) });
+      if (!res.ok) throw new Error(res.status === 429 ? 'Model sedang sibuk. Coba lagi sebentar.' : 'Model belum bisa dihubungi. Coba lagi sebentar.');
+      const data = await res.json();
+      if (!classes.includes(data?.label) || !classes.every(k => Number.isFinite(data?.scores?.[k]) && data.scores[k] >= 0 && data.scores[k] <= 1)) throw new Error('Hasil model tidak dapat dibaca. Coba lagi.');
+      setResult(data);
+    } catch (e) { setError(e instanceof Error && e.name === 'Error' ? e.message : 'Permintaan gagal. Periksa koneksi lalu coba lagi.'); }
+    finally { inFlight.current = false; setBusy(false); }
   }
-
-  async function fetchQuote(requestedDate?: string) {
-    const requestId = ++quoteRequest.current;
-    ++newsRequest.current;
-    setQuote(null);
-    setResult(null);
-    setNews(null); setNewsStatus('');
-    setQuoteStatus('Loading market data…');
+  async function fetchNews(e: FormEvent) {
+    e.preventDefault(); setLoadingNews(true); setNews(null); setNewsStatus('');
     try {
-      const response = await fetch(marketUrl(requestedDate ? '10y' : '1mo'), { signal: AbortSignal.timeout(30000) });
-      if (!response.ok) throw new Error('Market data is unavailable. Enter values manually or retry.');
-      const market = parseMarketQuote(await response.json(), requestedDate);
-      if (requestId !== quoteRequest.current) return;
-      const resolvedDate = dateInJakarta(market.timestamp);
-      setQuote(market.input);
-      setSessionDate(resolvedDate);
-      setTargetDate(market.nextTimestamp ? dateInJakarta(market.nextTimestamp) : undefined);
-      setQuoteStatus(`Yahoo Finance · ${new Date(market.timestamp * 1000).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'long' })}`);
-    } catch (err) {
-      if (requestId !== quoteRequest.current) return;
-      setQuoteStatus(err instanceof Error ? err.message : 'Market data is unavailable.');
-      setTargetDate(undefined); setNews(null); setNewsStatus('');
-    }
+      const res = await fetch(`/api/news?date=${encodeURIComponent(date)}`, { cache: 'no-store', signal: AbortSignal.timeout(30000) });
+      if (!res.ok) throw new Error();
+      const data = parseNews(await res.json()); setNews(data);
+      if (!data.articles.length) setNewsStatus('Tidak ada judul untuk periode tersebut. Pilih tanggal lain.');
+    } catch { setNewsStatus('Berita belum bisa dimuat. Coba lagi sebentar.'); }
+    finally { setLoadingNews(false); }
   }
-
-  useEffect(() => {
-    void fetchQuote();
-    try {
-      const saved = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
-      if (!Array.isArray(saved) || !saved.every(isHistoryItem)) throw new Error('Invalid history');
-      setHistory(saved);
-    } catch { setStorageError('Saved history could not be loaded.'); }
-  }, []);
-
-  async function predict(input: OHLCVInput) {
-    if (busy.current) return;
-    busy.current = true;
-    setLoading(true);
-    setError(null);
-    setResult(null);
-    const predictionSession = sessionDate;
-    const predictionTarget = targetDate;
-    try {
-      const response = await fetch(PREDICT_URL, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input), signal: AbortSignal.timeout(30000),
-      });
-      if (!response.ok) {
-        const failure = await response.json().catch(() => ({}));
-        if (failure.code === 'MODEL_INPUT_MISMATCH') throw new Error('Estimates are unavailable because the model configuration needs repair.');
-        throw new Error('Prediction failed. Check that the model service is running and try again.');
-      }
-      const prediction = parsePrediction(await response.json());
-      const item = { ...prediction, id: crypto.randomUUID(), timestamp: new Date().toISOString(), input,
-        ...(predictionSession ? { sessionDate: predictionSession } : {}), ...(predictionTarget ? { targetDate: predictionTarget } : {}) };
-      setResult(item);
-      const updated = [item, ...history];
-      setHistory(updated);
-      try {
-        localStorage.setItem(HISTORY_KEY, JSON.stringify(updated));
-        setStorageError(null);
-      } catch { setStorageError('Prediction completed, but history could not be saved in this browser.'); }
-      if (predictionSession) void fetchNews(predictionSession);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Prediction failed. Please try again.');
-    } finally { busy.current = false; setLoading(false); }
-  }
-
-  function clearHistory() {
-    if (!confirm('Clear saved prediction history?')) return;
-    try { localStorage.removeItem(HISTORY_KEY); setHistory([]); setStorageError(null); }
-    catch { setStorageError('Saved history could not be cleared.'); }
-  }
-
-  return <div className="app-shell">
-    <header className="site-header">
-      <div className="header-inner">
-        <h1 className="brand">BBCA Predictor</h1>
-        <nav aria-label="Main navigation" className="navigation">
-          {(['predict', 'simulation', 'history'] as const).map(value => <button key={value} onClick={() => setTab(value)}
-            aria-current={tab === value ? 'page' : undefined}
-            className="nav-button">
-            {value === 'predict' ? 'Prediction' : value === 'simulation' ? 'Simulation' : 'History'}
-          </button>)}
-        </nav>
-      </div>
-    </header>
-    <main className="workspace" data-od-id="workspace">
-      {storageError && <p role="status" className="error-message">{storageError}</p>}
-      {tab === 'predict' ? <>
-        <div className="session-bar" data-od-id="session-selector">
-          <p className="workspace-intro">Market session</p>
-          <div className="session-controls">
-            <div className="session-toggle" aria-label="Market session mode">
-              <button type="button" aria-pressed={sessionMode === 'latest'} disabled={loading} onClick={() => { setSessionMode('latest'); void fetchQuote(); }}>Latest</button>
-              <button type="button" aria-pressed={sessionMode === 'historical'} disabled={loading} onClick={() => setSessionMode('historical')}>Choose date</button>
-            </div>
-            {sessionMode === 'historical' && <input aria-label="Trading session date" className="date-input" type="date" value={sessionDate}
-              max={new Date().toISOString().slice(0, 10)} disabled={loading} onChange={event => { setSessionDate(event.target.value); if (event.target.value) void fetchQuote(event.target.value); }} />}
-          </div>
-        </div>
-        <dl className="quote-strip" data-od-id="quote-strip" aria-label="Market session quote">
-          <div><dt>Instrument</dt><dd className="instrument-name">BBCA.JK</dd></div>
-          {(['close', 'high', 'low', 'volume'] as const).map(field => <div key={field}>
-            <dt>{field === 'volume' ? 'Volume · shares' : `${field.charAt(0).toUpperCase() + field.slice(1)} · IDR`}</dt>
-            <dd>{quote ? quote[field].toLocaleString('id-ID') : <span aria-label="Unavailable">—</span>}</dd>
-          </div>)}
-        </dl>
-        <div className="workspace-grid">
-          <PredictionForm onPredict={predict} isLoading={loading} realtimeInput={quote}
-            yahooStatusText={quoteStatus} onRetryYahoo={() => fetchQuote(sessionMode === 'historical' ? sessionDate : undefined)} />
-          <section aria-label="Prediction result" aria-live="polite" className="result-region" data-od-id="result">
-            <span className="eyebrow">Model estimate</span>
-            {loading && <p role="status" className="status-message">Requesting prediction…</p>}
-            {error && <p role="alert" className="error-message">{error}</p>}
-            {result && <PredictionResult result={result} input={result.input} timestamp={result.timestamp}
-              sessionDate={result.sessionDate} targetDate={result.targetDate} />}
-            {!loading && !error && !result && <div className="empty-result"><h2>No estimate yet.</h2><p>Enter the session prices and volume, then request an estimate.</p></div>}
+  return <>
+    <header className="site-header"><div className="header-inner"><span className="brand">BBCAML</span><nav aria-label="Navigasi"><a href="#cek">Cek sentimen</a><a href="#berita">Berita</a></nav></div></header>
+    <main className="workspace">
+      <section id="cek" data-od-id="headline-sentiment" aria-labelledby="heading">
+        <h1 id="heading">Sentimen berita BBCA</h1>
+        <p className="intro">Bagaimana IndoBERT membaca nada sebuah judul berita?</p>
+        <div className="tool-row">
+          <form onSubmit={e => { e.preventDefault(); void classify(title); }}>
+            <label htmlFor="judul">Judul berita</label>
+            <textarea id="judul" ref={field} value={title} rows={3} maxLength={500} required disabled={busy} aria-describedby="input-help" placeholder="Ketik atau tempel judul berita di sini" onChange={e => edit(e.target.value)} />
+            <div className="input-meta" id="input-help"><button type="button" className="text-button" disabled={busy} onClick={() => { edit(example); field.current?.focus(); }}>Pakai contoh judul</button><span>{[...title].length}/500</span></div>
+            <button className="primary" type="submit" disabled={busy || !title.trim()}>{busy ? 'Memeriksa...' : 'Cek sentimen'}</button>
+          </form>
+          <section className="result" aria-label="Hasil klasifikasi" aria-live="polite" aria-atomic="true" aria-busy={busy}>
+            <h2>Hasil IndoBERT</h2>
+            {error ? <p className="error" role="alert">{error}</p> : result ? <><p className="verdict">{result.label}</p><dl className="scores">{classes.map(k => <div key={k}><dt>{k}</dt><dd><meter min={0} max={1} value={result.scores[k]} aria-label={`Skor ${k}`} />{percent.format(result.scores[k])}</dd></div>)}</dl><small>Persentase menunjukkan skor model untuk tiap label.</small></> : <p className="muted">{busy ? 'IndoBERT sedang membaca judul.' : 'Hasil positif, netral, atau negatif akan muncul di sini.'}</p>}
           </section>
         </div>
-        {(news || newsStatus) && <section className="news-section" data-od-id="news-context" aria-live="polite">
-          <div className="news-heading"><span className="eyebrow">News context</span>{sessionDate && <span className="unit-label">{sessionDate}</span>}</div>
-          {news?.summary && <p className="news-summary">{news.summary}</p>}
-          {newsStatus && <p className="news-status">{newsStatus}</p>}
-          {news && <div className="news-list">{news.articles.slice(0, 6).map(article => <a key={`${article.url}-${article.title}`} href={article.url} target="_blank" rel="noreferrer">
-            <span>{article.title}</span><small>{article.source}{article.published_wib ? ` · ${new Date(article.published_wib).toLocaleString('id-ID')}` : ''}</small>
-          </a>)}</div>}
-        </section>}
-      </> : tab === 'simulation' ? <BacktestSimulation /> : <>
-        <h2 className="history-title">Prediction history</h2>
-        <p className="status-message">Model results saved in this browser.</p>
-        <PredictionHistory history={history} onClear={clearHistory} onSelect={item => { setResult(item); setTab('predict'); setError(null); if (item.sessionDate) void fetchNews(item.sessionDate); }} />
-      </>}
+      </section>
+      <section id="berita" data-od-id="news-context" aria-labelledby="news-heading"><h2 id="news-heading">Berita BBCA</h2><p className="muted">Pilih tanggal untuk mencari berita, lalu cek sentimen judulnya.</p>
+        <form className="news-controls" onSubmit={fetchNews}><label>Tanggal berita<input type="date" required value={date} max={today} disabled={loadingNews} onChange={e => {setDate(e.target.value); setNews(null); setNewsStatus('');}} /></label><button type="submit" className="secondary" disabled={loadingNews || !date}>{loadingNews ? 'Memuat...' : 'Muat berita'}</button></form>
+        <p role="status" className="muted">{newsStatus}</p>
+        {news?.summary && <div className="summary"><h3>Ringkasan berita</h3><p>{news.summary}</p></div>}
+        {news && news.articles.length > 0 && <ul className="headlines">{news.articles.map((a,i) => <li key={`${a.url}-${i}`}><div><small>{a.source}</small>{/^https?:\/\//i.test(a.url) ? <a href={a.url} target="_blank" rel="noreferrer">{a.title}</a> : <span>{a.title}</span>}</div><button className="secondary" type="button" disabled={busy} aria-label={`Cek sentimen: ${a.title}`} onClick={() => {document.getElementById('cek')?.scrollIntoView(); field.current?.focus({preventScroll:true}); void classify(a.title);}}>Cek judul</button></li>)}</ul>}
+      </section>
     </main>
-  </div>;
+  </>;
 }

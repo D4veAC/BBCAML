@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
-    "serve:api": "python backend/predict_server.py",
-    "serve:proxy": "node backend/yahoo_proxy.js",
-    "start": "node backend/yahoo_proxy.js",
+    "serve:api": "python -m uvicorn layanan:app --app-dir research/sentimen-bbca --host 127.0.0.1 --port 8000 --limit-concurrency 8",
+    "serve:proxy": "node --env-file-if-exists=.env server/dev.js",
+    "start": "node --env-file-if-exists=.env server/dev.js",
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",

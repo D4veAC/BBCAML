@@ -2,11 +2,7 @@ import { createRequire } from 'node:module';
 import express from 'express';
 
 const require = createRequire(import.meta.url);
-const model = require('./model.json');
-const backtest = require('./backtest-data.json');
 const corpus = require('./news-corpus.json');
-const FEATURES = ['open', 'high', 'low', 'close', 'volume'];
-const YAHOO_HOSTS = ['https://query1.finance.yahoo.com', 'https://query2.finance.yahoo.com'];
 const NEWS_QUERIES = [
   'BBCA saham', '"Bank Central Asia" saham', '"saham BCA"',
   'BBCA laba dividen buyback', 'BBCA asing broker target harga', 'BBCA kinerja kredit NPL',
@@ -23,72 +19,6 @@ function asyncRoute(fn) {
     if (error instanceof TypeError) return res.status(400).json({ error: error.message });
     return res.status(503).json({ error: 'Service is unavailable.' });
   });
-}
-
-async function yahooChart(symbol, interval, range) {
-  const params = new URLSearchParams({ interval, range });
-  for (const host of YAHOO_HOSTS) {
-    try {
-      const response = await fetch(`${host}/v8/finance/chart/${encodeURIComponent(symbol)}?${params}`, {
-        headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' },
-        signal: AbortSignal.timeout(12000),
-      });
-      if (!response.ok) continue;
-      const payload = await response.json();
-      if (!payload?.chart?.error && payload?.chart?.result?.length) return payload;
-    } catch { /* try the second Yahoo host */ }
-  }
-  throw new Error('Market data is unavailable');
-}
-
-function quoteRows(payload) {
-  const quote = payload?.chart?.result?.[0]?.indicators?.quote?.[0];
-  if (!quote) return [];
-  const length = Math.max(...FEATURES.map((feature) => quote[feature]?.length || 0));
-  const rows = [];
-  for (let index = 0; index < length; index += 1) {
-    const row = FEATURES.map((feature) => quote[feature]?.[index]);
-    if (row.every((value) => typeof value === 'number' && Number.isFinite(value))) rows.push(row);
-  }
-  return rows;
-}
-
-function validateSession(input) {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new TypeError('Expected an input object');
-  const row = FEATURES.map((feature) => input[feature]);
-  if (row.some((value) => typeof value !== 'number' || !Number.isFinite(value))) throw new TypeError('Missing or invalid market feature');
-  const [open, high, low, close, volume] = row;
-  if (Math.min(open, high, low, close) <= 0 || volume < 0) throw new TypeError('Prices must be positive and volume non-negative');
-  if (high < Math.max(open, close, low) || low > Math.min(open, close)) throw new TypeError('Inconsistent session prices');
-  return row;
-}
-
-function sameSession(left, right) {
-  return left.slice(0, 4).every((value, index) => Math.abs(value - right[index]) <= 0.5)
-    && Math.abs(left[4] - right[4]) <= Math.max(1, Math.abs(right[4]) * 0.0001);
-}
-
-function treeValue(tree, values) {
-  let node = 0;
-  while (tree.left[node] !== -1) {
-    const value = values[tree.feature[node]];
-    node = Number.isNaN(value)
-      ? (tree.defaultLeft[node] ? tree.left[node] : tree.right[node])
-      : (value < tree.threshold[node] ? tree.left[node] : tree.right[node]);
-  }
-  return tree.threshold[node];
-}
-
-function infer(current, history) {
-  const rows = [...history];
-  if (rows.length && sameSession(rows.at(-1), current)) rows.pop();
-  const required = model.timestep - 1;
-  if (rows.length < required) throw new Error(`At least ${required} prior market sessions are required`);
-  const values = [...rows.slice(-required), current].flatMap((row) => row.map(
-    (value, feature) => value * model.scalerScale[feature] + model.scalerMin[feature],
-  ));
-  const raw = model.baseScore + model.trees.reduce((sum, tree) => sum + treeValue(tree, values), 0);
-  return model.targetMode === 'price' ? raw : current[3] * (1 + raw / model.targetScale);
 }
 
 function jakartaDate(value = new Date()) {
@@ -155,19 +85,31 @@ async function summarize(articles) {
 }
 
 app.get('/api/status', (_req, res) => res.json({ status: 'ok', service: 'backend' }));
-app.get('/api/yahoo', asyncRoute(async (req, res) => {
+app.post('/api/sentimen', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  res.json(await yahooChart(String(req.query.symbol || 'BBCA.JK'), String(req.query.interval || '1d'), String(req.query.range || '1d')));
-}));
-app.post('/api/predict', asyncRoute(async (req, res) => {
-  const current = validateSession(req.body);
-  const history = quoteRows(await yahooChart(model.ticker, '1d', '6mo'));
-  const prediction_price = infer(current, history);
-  if (!Number.isFinite(prediction_price) || prediction_price <= 0) throw new Error('Model returned an invalid price');
-  res.setHeader('Cache-Control', 'no-store');
-  res.json({ prediction_price });
-}));
-app.get('/api/backtest', (_req, res) => { res.setHeader('Cache-Control', 'no-store'); res.json(backtest); });
+  const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
+  if (!title || [...title].length > 500) return res.status(400).json({ error: 'Judul harus berisi 1 sampai 500 karakter.' });
+  const token = process.env.SENTIMENT_API_TOKEN;
+  const unavailable = () => res.status(503).json({ error: 'Layanan sentimen belum tersedia. Coba lagi sebentar.' });
+  if (!process.env.SENTIMENT_API_URL || !token || token.length < 32) return unavailable();
+  try {
+    const url = new URL(process.env.SENTIMENT_API_URL);
+    const local = url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) && !process.env.VERCEL;
+    if ((url.protocol !== 'https:' && !local) || url.username || url.password) return unavailable();
+    const upstream = await fetch(url, {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(20000),
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ title }),
+    });
+    if (upstream.status === 429) return res.status(429).json({ error: 'Model sedang sibuk. Coba lagi sebentar.' });
+    if (!upstream.ok) return unavailable();
+    const { label, scores } = await upstream.json();
+    const labels = ['positif', 'netral', 'negatif'];
+    if (!labels.includes(label) || !labels.every(k => Number.isFinite(scores?.[k]) && scores[k] >= 0 && scores[k] <= 1)
+        || Math.abs(labels.reduce((n, k) => n + scores[k], 0) - 1) > 0.001
+        || labels.some(k => scores[k] > scores[label])) return unavailable();
+    return res.json({ label, scores: Object.fromEntries(labels.map(k => [k, scores[k]])) });
+  } catch { return unavailable(); }
+});
 app.get('/api/news', asyncRoute(async (req, res) => {
   const asOf = String(req.query.date || jakartaDate());
   if (!/^\d{4}-\d{2}-\d{2}$/.test(asOf) || asOf > jakartaDate()) return res.status(400).json({ error: 'Invalid news date' });
@@ -181,5 +123,5 @@ app.get('/api/news', asyncRoute(async (req, res) => {
     articles: unique.map(({ title, source = '', url = '', published_wib = '' }) => ({ title, source, url, published_wib })) });
 }));
 
-export { app, infer };
+export { app };
 export default app;
