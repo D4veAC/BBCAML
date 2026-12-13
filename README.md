@@ -4,6 +4,10 @@ A BBCA price-estimation workspace with session input, Yahoo Finance quote autofi
 
 The UI displays only successful model responses. Market-data and prediction failures show errors; no sample quotes, simulated predictions, confidence scores, or performance claims are substituted. Quote timestamps identify the supplied session and do not imply real-time delivery.
 
+## Indonesian news sentiment (NLP)
+
+[BBCA headline sentiment research](research/sentimen-bbca/README.md): 1,397 locally collected headlines, annotation provenance, human and AI benchmarks, reproducible fine-tuning, and presentation slides. This is separate from price estimation.
+
 ## Local setup
 
 1. Run `npm ci`.

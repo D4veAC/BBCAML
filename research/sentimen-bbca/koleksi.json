@@ -1,0 +1,109 @@
+{
+  "ruang_lingkup": "Korpus lokal AgenticBBCA/BBCA/data/news_corpus/news_*.json, diurutkan tanggal lalu judul asli. Satu baris per judul, bukan satu per peristiwa.",
+  "judul_unik_persis": 1397,
+  "tanggal_unik": 609,
+  "dari": "2022-05-18",
+  "sampai": "2025-12-31",
+  "nama_sumber_mentah": 166,
+  "url_unik": 1397,
+  "google_news_rss": 1397,
+  "jalur_tersedia_di_skrip_asal": [
+    "Google News RSS",
+    "RSS langsung portal finansial",
+    "Pencarian HTML Kontan",
+    "Pencarian HTML CNBC Indonesia"
+  ],
+  "konfigurasi": {
+    "GOOGLE_NEWS_QUERIES": [
+      "saham BBCA hari ini",
+      "harga saham BBCA naik",
+      "harga saham BBCA turun",
+      "BBCA target harga analis",
+      "rekomendasi saham BBCA beli jual",
+      "laba Bank Central Asia BCA",
+      "kinerja keuangan BCA BBCA",
+      "pendapatan BCA triwulan",
+      "BCA laba bersih kuartal",
+      "NPL kredit BCA",
+      "dividen BCA 2025",
+      "buyback saham BCA",
+      "right issue BCA",
+      "RUPS BCA agenda",
+      "asing beli saham BBCA net buy",
+      "net sell asing BBCA broker",
+      "fund manager BBCA portofolio",
+      "Morgan Stanley Goldman BCA saham",
+      "Macquarie Credit Suisse BBCA",
+      "BBCA IHSG LQ45 sektor perbankan",
+      "suku bunga BI saham perbankan BBCA",
+      "rupiah dolar saham BCA",
+      "inflasi saham perbankan BBCA",
+      "Jahja Setiaatmadja borong saham BCA",
+      "BBCA paparan publik analis",
+      "BCA digital MyBCA GPN"
+    ],
+    "DIRECT_RSS_FEEDS": [
+      [
+        "Kontan - Investasi",
+        "https://rss.kontan.co.id/category/investasi"
+      ],
+      [
+        "Kontan - Bursa",
+        "https://rss.kontan.co.id/category/bursa"
+      ],
+      [
+        "Kontan - Market",
+        "https://rss.kontan.co.id/category/market"
+      ],
+      [
+        "Kontan - Perbankan",
+        "https://rss.kontan.co.id/category/perbankan"
+      ],
+      [
+        "CNBC Indonesia",
+        "https://www.cnbcindonesia.com/market/rss"
+      ],
+      [
+        "CNBC - Investment",
+        "https://www.cnbcindonesia.com/investment/rss"
+      ],
+      [
+        "Bisnis - Market",
+        "https://finansial.bisnis.com/rss"
+      ],
+      [
+        "Investor.id",
+        "https://investor.id/feed"
+      ],
+      [
+        "IDX Channel",
+        "https://www.idxchannel.com/rss/market-news"
+      ],
+      [
+        "Bareksa",
+        "https://www.bareksa.com/rss/berita"
+      ],
+      [
+        "Detik Finance",
+        "https://finance.detik.com/indeks/rss"
+      ],
+      [
+        "Liputan6 Finance",
+        "https://www.liputan6.com/bisnis/rss"
+      ],
+      [
+        "Market Bisnis",
+        "https://market.bisnis.com/rss"
+      ]
+    ]
+  },
+  "sha256_skrip_koleksi_asal": "6191d37369cb77515adfcb0795d627368174a06b7c25df03804baaba3eff432f",
+  "catatan": "Semua URL di arsip lokal adalah URL perantara Google News RSS; tidak ada log rute atau kueri per artikel. Nama sumber merupakan nama penerbit, bukan bukti cara mengambil artikel.",
+  "arsip_BBCAML_sebelumnya": {
+    "commit": "f23f25c3bba5934a43e8910e8a6539e69a92bbfb",
+    "lokasi": "data/news_corpus/BBCA",
+    "records": 2378,
+    "url_unik": 2378,
+    "url_persis_juga_di_korpus_lokal": 610
+  }
+}
