@@ -39,6 +39,10 @@ Kami juga mencocokkan judul dan tanggal secara persis setelah normalisasi kapita
 
 Referensi manusia itu berasal dari satu media dan hanya memuat enam judul positif. Pada 10 judul arsip yang punya padanan manusia, model CNBC cocok **8/10**, adaptasi lokal **5/10**; sampel kecil ini tumpang tindih dengan uji 114. Model lokal lebih mengikuti rubrik AI, tetapi hasil pada acuan manusia memburuk. **Model CNBC tetap menjadi bawaan**. Kita belum mengetahui akurasi terhadap penilaian manusia untuk keseluruhan arsip BBCA. Tidak ada uji keuntungan atau prediksi harga dalam eksperimen ini.
 
+## Hubungan dengan harga saham
+
+[Grafik harga vs sentimen dan data per sesi](korelasi/README.md). Pada 414 sesi, korelasi sentimen model CNBC dengan return penutupan ke penutupan sesi berikutnya sebesar +0,010. Analisis ini terpisah dari evaluasi label di atas.
+
 ## Pakai dan verifikasi
 
 Dari direktori ini, instal `python -m pip install -r requirements.txt` pada environment Python terpisah (pengujian memakai Python 3.13). Pada penggunaan pertama, model dasar dan tokenizer diambil dari Hugging Face. Folder `bobot/` hanya berisi blok yang berubah dan kepala lokal, dalam format safetensors. Lapis dasar tetap dari revisi publik yang dikunci.

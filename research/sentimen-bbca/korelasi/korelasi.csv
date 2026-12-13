@@ -1,0 +1,17 @@
+periode,penyelarasan,target,model,sesi,judul,pearson_r,spearman_rho,batas_95_bawah,batas_95_atas
+arsip,hari,close,cnbc,382,978,0.127423,0.133299,,
+arsip,hari,close,lokal,382,978,0.113858,0.125568,,
+arsip,hari,return_cc_pct,cnbc,382,978,0.153193,0.104718,0.042658,0.259179
+arsip,hari,return_cc_pct,lokal,382,978,0.157121,0.105441,0.046103,0.265250
+arsip,berikut,return_cc_pct,cnbc,414,1102,0.010200,0.003002,-0.081658,0.106416
+arsip,berikut,return_cc_pct,lokal,414,1102,0.029002,0.041976,-0.064040,0.127059
+arsip,berikut,return_oc_pct,cnbc,414,1102,-0.025636,-0.006672,-0.118340,0.072839
+arsip,berikut,return_oc_pct,lokal,414,1102,-0.021383,-0.000574,-0.114008,0.075966
+uji_lokal,hari,close,cnbc,59,229,0.150611,0.167101,,
+uji_lokal,hari,close,lokal,59,229,0.080762,0.039837,,
+uji_lokal,hari,return_cc_pct,cnbc,59,229,0.147394,0.105790,-0.091872,0.356716
+uji_lokal,hari,return_cc_pct,lokal,59,229,0.112049,0.041415,-0.123705,0.313679
+uji_lokal,berikut,return_cc_pct,cnbc,58,240,0.124932,0.079434,-0.135657,0.348601
+uji_lokal,berikut,return_cc_pct,lokal,58,240,0.181091,0.164963,-0.087480,0.405075
+uji_lokal,berikut,return_oc_pct,cnbc,58,240,0.098410,0.098490,-0.157889,0.363046
+uji_lokal,berikut,return_oc_pct,lokal,58,240,0.146660,0.192731,-0.127358,0.410694

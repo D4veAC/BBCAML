@@ -8,7 +8,7 @@ Pertama, kami melatih dua lapisan terakhir IndoBERT dengan data CNBC Indonesia b
 
 Kedua, kami menilai arsip sendiri. Satu penilai AI membaca seluruh judul dan menandai 282 tutorial, promo atau berita lain di luar cakupan. Dari 1.115 yang relevan, 456 positif, 488 netral, dan 171 negatif. Kami melatih ulang hanya bagian pemilih label pada 622 judul lokal, lalu menguji pada 245 judul dari periode terakhir. Macro-F1 terhadap label AI naik dari 0,530 menjadi 0,671. Tapi ketika diuji kembali pada label manusia CNBC, macro-F1 turun dari 0,826 menjadi 0,658.
 
-Jadi, adaptasi memang membuat model lebih sesuai dengan rubrik lokal. Itu belum cukup untuk menyatakan modelnya lebih cocok dengan penilaian manusia. Kami tetap memakai model CNBC sebagai bawaan dan menyiapkan sampel untuk dinilai dua orang. Model ini mengukur sentimen headline; hubungan sentimen dengan harga saham belum diuji di eksperimen ini.
+Jadi, adaptasi memang membuat model lebih sesuai dengan rubrik lokal. Itu belum cukup untuk menyatakan modelnya lebih cocok dengan penilaian manusia. Kami tetap memakai model CNBC sebagai bawaan dan menyiapkan sampel untuk dinilai dua orang. Pada hari berita terbit, sentimen model CNBC berkorelasi lemah dengan perubahan harga BBCA (r = +0,153). Pada sesi berikutnya korelasi itu hampir nol (r = +0,010). Jadi hasil klasifikasi tidak otomatis menjadi sinyal harga.
 
 ## Kalau ditanya
 
